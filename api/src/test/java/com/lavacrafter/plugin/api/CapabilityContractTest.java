@@ -24,7 +24,7 @@ public class CapabilityContractTest {
             return major == PluginProtocol.MAJOR && minor >= 0 ? PluginProtocol.MINOR : -1;
         }
         @Override public IBinder getCapability(String id, int major, int minor) {
-            return "example.echo".equals(id) && major == 1 && minor >= 0 ? echo : null;
+            return "example.echo".equals(id) && major == 1 && minor == 0 ? echo : null;
         }
     }
 
@@ -51,6 +51,7 @@ public class CapabilityContractTest {
         assertNull(plugin.getCapability("unknown", 1, 0));
         assertNull(plugin.getCapability("example.echo", 2, 0));
         assertNull(plugin.getCapability("example.echo", 1, -1));
+        assertNull(plugin.getCapability("example.echo", 1, 1));
         assertEquals(-1, plugin.negotiate(99, 0));
         assertNotNull(plugin.getCapability("example.echo", 1, 0));
     }

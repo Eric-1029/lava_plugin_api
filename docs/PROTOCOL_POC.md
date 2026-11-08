@@ -8,7 +8,7 @@ Experimental artifacts `api` and `math`: **0.3.0-poc.1**. Install both developme
 
 `negotiate(baseMajor, baseMinor)` returns a supported minor or -1. Current base wire is **3/0**, rejecting old wires 1/2. This is a short, side-effect-free query: failed negotiation cannot invalidate another pane. The host stops before granting source FDs if negotiation fails.
 
-`getCapability(capabilityId, major, minor)` returns a Binder, or null for unknown/incompatible capabilities. Math ID is `com.lavacrafter.math`, version **1/0**. The host negotiates base, obtains a compatible capability, then opens a session. Other plugins implement their own interface using base alone; a non-math Echo test exercises this on a base-only classpath.
+`getCapability(capabilityId, major, minor)` returns a Binder, or null for unknown/incompatible capabilities. Capability minor is the minimum required feature level: return null if the provider supports a lower minor. Math ID is `com.lavacrafter.math`, version **1/0**. The host negotiates base, obtains a compatible capability, then opens a session. Other plugins implement their own interface using base alone; a non-math Echo test exercises this on a base-only classpath.
 
 Within a major, preserve transaction codes and field meanings. Incompatible changes raise that interface's major; optional capability additions do not raise base major. Check the returned minor before calling added methods. Schema and engine versions do not substitute for wire compatibility. Public AIDL is packaged in each AAR; math depends transitively on base. This is capability routing, not a general plugin registry.
 
