@@ -1,4 +1,6 @@
-# Plugin capability and document contract
+# Implemented PoC capability and document contract
+
+**Architecture review (2026-11-08): this describes the implemented P4 checkpoint, not the compute-only target.** The plugin currently owns document serialization and participates in saving; these responsibilities are scheduled for removal in P5-A. Persistent formats, ID allocation, v7 import and all file storage belong to lava_note. API owns transport only; the plugin owns Core computation only. Exact results are not implemented by the current Double curve contract. See the [target architecture](../../lava_note/docs/ARCHITECTURE_AND_MIGRATION_PLAN.md) and [alignment review](../../lava_math_plugin/plan/reviews/2026-11-08-goal-alignment.md).
 
 Experimental artifacts `api` and `math`: **0.3.0-poc.1**. Install both development APKs from the same API checkout. No adapter for unpublished 0.1/0.2 artifacts is retained.
 
@@ -77,3 +79,14 @@ Base queries are short synchronous calls; math operations/events are one-way. Sy
 The sender closes its FD after Binder duplication; the receiver closes after consumption/rejection. Temporary sender files can then be unlinked. Closed/stale requests close their FDs. Large payloads never use Binder arrays. See [AIDL threading](https://developer.android.com/develop/background-work/services/aidl).
 
 The generic API/store are production-source dependencies. Math capability consumers/Activity remain Debug-only. Release/Profile contain no math capability, PoC Activity or Core. Real note conversion/production entry switching remain P5/P8.
+
+## Next contract requirements (planned, not implemented)
+
+- Keep base discovery/identity and independently versioned math capability. Remove math save requests/callbacks, editor projections and document-host write bridges. The persistent DocumentEnvelope belongs in host storage, not the transport API.
+- Computation requests contain only mathematical input, variable bindings, domain/assumptions, budget and correlation identifiers. Host revision/generation are echoed for freshness, never published by the plugin.
+- Add a bounded engine-neutral exact result representation with integer/rational strings and the supported symbolic nodes, exactness/conditions/status and separate optional numerical approximation. No Double round trip, Core IExpr or Java serialization; LaTeX is presentation only. Validate fractions, radicals, Pi and integers beyond 2^53 through actual Binder and host workspace/embed display/save/export in P5-B.
+- Computation output uses host-provided transport FDs or non-file IPC; no plugin cacheDir document/result files. Output transfer never grants source publication rights.
+- Host-local document models/codecs, drafts, transactions, migrations and backups evolve independently of compute DTOs. Offline host saving must work without the plugin.
+- Removing old math interfaces requires a new math capability major. Do not change the base wire if base methods remain unchanged; update both experimental consumers together, without a long-lived save compatibility layer.
+
+The current AIDL/classes remain unchanged by this review. P5-A must change implementation, tests and artifact-boundary checks together before the target contract can be claimed complete.
