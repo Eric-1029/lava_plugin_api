@@ -1,65 +1,79 @@
-# Math compute PoC contract
+# Plugin capability and document contract
 
-API artifact: `0.2.0-poc.1`; wire major/minor: `2/0`; source schema: `math-poc/1`. These are independent version numbers. This source schema is unrelated to legacy MathSnapshot v7 and future LMATH/1.
+Experimental artifacts `api` and `math`: **0.3.0-poc.1**. Install both development APKs from the same API checkout. No adapter for unpublished 0.1/0.2 artifacts is retained.
 
-## Ownership and dependency
+## Modules and versions
 
-- The host owns formula input, IME, gestures, point placement, Canvas rendering, revision and the committed test document.
-- The independent APK owns expression evaluation and batch sampling. It returns numbers, not Views, Bitmaps, or drawing commands executed in a Binder loop.
-- Both APKs compile against this Apache-2.0 library. Neither application compiles against the other application.
-- Production note directories and the existing math workspace are outside the PoC.
+`:api` contains `ILavaPlugin`, `PluginProtocol`, `PeerIdentity`, and optional `document` contracts. It has no dependency on math, applications, Core, LMATH or rendering. Non-document plugins need not use the document bridge.
 
-## Trust
+`negotiate(baseMajor, baseMinor)` returns a supported minor or -1. Current base wire is **3/0**, rejecting old wires 1/2. This is a short, side-effect-free query: failed negotiation cannot invalidate another pane. The host stops before granting source FDs if negotiation fails.
 
-The host defines the `signature` permission `com.lavacrafter.notes.debug.permission.BIND_MATH_PLUGIN_POC`. Both APKs request it; the plugin Service requires it and is bound through an explicit component. Both sides declare package visibility for their known peer.
+`getCapability(capabilityId, major, minor)` returns a Binder, or null for unknown/incompatible capabilities. Math ID is `com.lavacrafter.math`, version **1/0**. The host negotiates base, obtains a compatible capability, then opens a session. Other plugins implement their own interface using base alone; a non-math Echo test exercises this on a base-only classpath.
 
-The host checks the installed plugin signature before binding and before opening a session. Every Service RPC and host callback/commit checks the actual Binder caller UID against the expected peer package UID and checks that its certificate matches the receiving APK. A different package using the same certificate is not accepted by UID alone. APKs in this PoC use the same local Android debug key.
+Within a major, preserve transaction codes and field meanings. Incompatible changes raise that interface's major; optional capability additions do not raise base major. Check the returned minor before calling added methods. Schema and engine versions do not substitute for wire compatibility. Public AIDL is packaged in each AAR; math depends transitively on base. This is capability routing, not a general plugin registry.
 
-## Calls
+## Ownership and trust
 
-1. `negotiate(major, minor)` returns the accepted minor, or `-1` for an incompatible version. The host does not provide a source FD before successful negotiation.
-2. `openSession(sessionId, sourceFd, revision, hostBridge, events)` asynchronously validates a read-only source FD and reports the plugin PID and bounded engine version. Sessions are random IDs tied to the trusted host Binder.
-3. `evaluate(sessionId, generation, sourceRevision, draftFd, minX, maxX, minY, maxY, sampleCount)` asynchronously returns one complete curve batch through `onEvaluated`. A newer generation cancels obsolete computation; the host checks the generation again before publishing the decoded result.
-4. `requestSave(sessionId, requestId, draftFd)` serializes the supplied draft and submits it through the host bridge. It does not overwrite subsequent host input.
-5. `beginWrite` grants a single transaction write FD. After closing it, the plugin calls `finishWrite(baseRevision, requestId, length, sha256)`. The host checks the bounds, digest and revision before AtomicFile publication, then returns the committed revision. Only then is save success reported.
-6. `closeSession` and Binder death release the session. Plugin death retains the host's current UI/draft and last successful curve. Reconnection reloads the committed base revision and recomputes the current host draft.
+The host owns UI, IME, gestures, rendering, revisions, publication, leases, drafts, placements and backups. Plugins interpret/serialize their own payloads and compute results. They receive no host note/database paths.
 
-Handshake is short and synchronous. The other Service operations/callbacks are one-way. Synchronous file bridge calls occur on a worker/Binder pool thread, never the host UI thread. Both implementations move parsing, sampling, file reads/writes and decoding off the main thread. The host coalesces formula/viewport updates for 150 ms; drawing and dragging the free point do not perform IPC.
+Peer package names and trust policy live in each application. The development host defines signature permission `com.lavacrafter.notes.debug.permission.BIND_LAVA_PLUGIN`; both APKs request it and the Service requires it. The host checks peer certificates before binding/source access. Each sensitive RPC/callback/commit checks actual Binder UID against the expected installed package and verifies matching certificates. Both Debug APKs use the same local key. Third-party signing/discovery is not implemented.
 
-## Document and sample formats
+## Optional document bridge
 
-Source/draft FD: UTF-8 JSON, at most 4096 bytes:
+The host first acquires a single-writer lease for `(note, plugin, document UUID)`, mapping a session to a host-private token. A second pane receives `LEASE_BUSY`, retains its draft and can reconnect after the writer closes. There is no silent last-writer-wins path. The current store supports one host OS process, coordinating instances with per-directory locks and SQLite transactions; auxiliary processes are not supported writers.
 
-```json
-{"schema":"math-poc/1","expression":"x*x-2","pointX":1.0,"pointY":1.0}
-```
+`beginWrite(sessionId, baseRevision, transactionId)` grants a write-only staging FD. Transaction ID is a canonical UUID, stable for retries of that commit. After writing/closing the FD, the plugin calls `finishWrite(sessionId, baseRevision, transactionId, length, sha256)` on a worker. The host checks lease/session, bounded complete envelope, identity/schema, digest and current revision. Staging is never a published source.
 
-Expression length is at most 128 characters. Point coordinates must be finite and within ±1,000,000. This optional math feature DTO contains no evaluator or renderer.
+One SQLite transaction replaces source bytes, advances revision and records an idempotent receipt. `finishWrite` returns the committed revision. Repeating the same tuple returns its original revision even after later commits. Changed base/length/hash for the same UUID is `IDEMPOTENCY_MISMATCH`; new saves use new UUIDs. Stale bases are `CONFLICT`, closed leases are `LEASE_EXPIRED`, overlapping writes are `WRITE_BUSY`. Exceptions/error callbacks preserve the last successful source. A callback alone cannot establish success: the host UI verifies its durable receipt. Reopening resolves a lost acknowledgement using the draft's transaction ID.
 
-Result FD uses `CurveBatch` format 2, Java DataOutput/DataInput big-endian:
+The store uses **PERSIST rollback journal + synchronous FULL**, verifies the actual setting and delegates atomic synchronization/recovery to SQLite. The initial EXTRA setting failed on API 24; the final design needs no SDK increase. Staging is disposable and is not synced as authority. Reopen removes abandoned process leases/stages. Actual process termination before/after commit and SQLITE_FULL are tested. Physical power-cut behavior is not tested and retains SQLite's filesystem/fsync assumptions. References: [atomic commit](https://www.sqlite.org/atomiccommit.html), [synchronous settings](https://www.sqlite.org/pragma.html#pragma_synchronous), [EXTRA introduced in SQLite 3.11](https://www.sqlite.org/releaselog/3_11_0.html).
+
+Drafts are separate bounded durable projections with monotonic edit sequence and optional transaction ID. Older writes/completions cannot replace newer input or close an editor containing newer input. Offline close waits for durable draft storage and does not claim formal publication. Plugin death revokes pending writes while retaining the editor draft/lease; closing/reconnecting revokes the old lease before acquiring a new one.
+
+Production path convention is `noteDir/plugins/<plugin-id>/documents.db`, with a 64 MiB database budget. P4 exercises isolated synthetic roots through the same main-source store. P5 must integrate note lifecycle and close/snapshot the SQLite store before copying/backup. New placement callbacks require a published source revision; failure may leave an unreferenced source, never an unsaved placement target.
+
+## Generic envelope
+
+`DocumentEnvelope` uses DataOutput/DataInput primitives (big-endian), not Java object serialization:
+
+| Field | Encoding |
+| --- | --- |
+| magic | ASCII `LAVA-DOC/1` followed by LF |
+| schema, document ID | modified UTF (`writeUTF`); schema ≤100 chars, canonical UUID |
+| payload length | int32, 0..1 MiB |
+| payload digest | 32 SHA-256 bytes |
+| payload | opaque bytes, exact length, no trailing bytes |
+
+Total budget is 1 MiB + 512 bytes. Schema is `<namespace>/<positive-major>`, e.g. `example.text/1` or `lava.math/1`. The host validates metadata/integrity and treats the payload as opaque. A digest detects corruption, not authenticity.
+
+## Math capability
+
+`openSession(sessionId, documentId, sourceFd, revision, IDocumentHost, IMathEvents)` asynchronously decodes plugin-owned source. A new document has revision 0/null source; existing sources use read-only envelope FDs. `onOpened` returns PID, engine version and a read-only editor projection FD.
+
+LMATH/1 payload has `format: LMATH`, `version: 1`, and two stable-UUID objects: expression (`input` retained verbatim, `domain: real`) and free point (`x`, `y`, `approximate: true`). Unsupported versions, fields, domains, types or exact-coordinate claims are rejected, never silently dropped. Unsupported raw formulas can still be saved while computation reports failure. Full pages, arbitrary domains, geometry, v7 import and exact AST remain later schema work. No Core IExpr/Java objects cross this boundary.
+
+`MathEditorDraft` is a derived projection, not authority: UTF-8 JSON with schema `math-editor/1`, expression, pointX/pointY. Maximum 4096 bytes, expression 128 chars, finite coordinates ±1e6.
+
+`evaluate(sessionId, generation, sourceRevision, draftFd, minX, maxX, minY, maxY, sampleCount)` returns `onEvaluated` with CurveBatch FD or explicit error. New generations replace pending work and close superseded FDs. `requestSave(sessionId, transactionId, draftFd)` preserves IDs, serializes LMATH and uses the document bridge. `closeSession`/Binder death release plugin resources; the host retains current input and last geometry.
+
+CurveBatch format 2:
 
 | Field | Type |
 | --- | --- |
-| format (`2`), source revision | int32, int64 |
-| SHA-256 of UTF-8 expression, engine version | modified UTF strings; 64 hex chars, 1..80 chars |
-| minX, maxX, minY, maxY | four float64 values |
-| computation duration in nanoseconds, count | int64, int32 |
-| each x, y, connected-to-previous flag | float64, float64, boolean |
+| format 2, source revision | int32, int64 |
+| expression SHA-256, engine version | modified UTF; 64 hex chars, 1..80 chars |
+| minX, maxX, minY, maxY | float64 |
+| computation nanoseconds, count | int64, int32 |
+| each x, y, connected-to-previous | float64, float64, boolean |
 
-A result is limited to 64 KiB and 2..2048 points. Viewport coordinates are finite, bounded to ±1e6 with positive spans at most 1e6. X is finite, strictly increasing and within the requested range. Y may be NaN (undefined), never infinity. The first point and points adjacent to undefined values cannot connect. Explicit false flags start new contours. The host validates identity, count, EOF and the byte budget before publication; both session/generation and source revision are checked again on the UI thread.
+Maximum 64 KiB and 2..2048 points. Viewports are finite, bounded ±1e6, positive spans ≤1e6. X is finite/strictly increasing/in range; Y may be NaN, never infinity. Undefined points break contours. The host verifies identity, budget, EOF, revision, generation and engine before publication. Cache is bounded to eight entries and estimated 1 MiB. Draw/hit testing use local geometry; dragging free points performs no IPC. Export rejects missing/stale geometry.
 
-Formula AST evaluation is exclusively in the plugin. P3 uses Symja Core 3.2.0's parser and reusable numerical evaluator; no Core IExpr/evaluator objects cross Binder or enter the API library. Engine version includes the initialized function set and sampling policy. The host quantizes viewport/precision into the request and stores immutable geometry in an LRU limited to 8 entries and an estimated 1 MiB. Geometry can be shared by multiple placements; style is applied by the host renderer and does not require resampling.
+The plugin uses restricted Symja Core 3.2.0 initialization/pure plotting functions; unsupported syntax fails explicitly with no exp4j fallback. Full CAS/adaptive sampling/solvers remain P6/P7.
 
-The plugin keeps one pending sample request per session (at most four sessions), replaces/ closes superseded FDs and checks cancellation between sample points. Source JSON stays bounded to 4096 bytes. Initial pure plotting functions are restricted; unsupported formulas fail explicitly rather than falling back to exp4j. The P3 fixed sampler is not a complete adaptive/discontinuity algorithm.
+## Threads and FDs
 
-Drawing and hit testing consume already-decoded geometry only. Last results remain visible with a stale marker after input changes or plugin loss. PoC export requires a current result; the PDF exporter also refuses explicitly missing/stale supplied geometry. The experimental wire major changes to 2: update both PoC APKs together; no unpublished major-1 compatibility implementation is retained.
+Base queries are short synchronous calls; math operations/events are one-way. Synchronous bridge calls, parsing, serialization, file IO and decoding run off the UI thread. Input/viewport updates coalesce for 150 ms. No per-sample or per-frame Binder calls occur.
 
-FD ownership: the sender closes its local FD after the Binder transaction has duplicated it; the receiver closes its FD after reading or on stale-result rejection. Temporary sender files can then be unlinked without invalidating the received FD. Large arrays/documents are not included in Binder payloads.
+The sender closes its FD after Binder duplication; the receiver closes after consumption/rejection. Temporary sender files can then be unlinked. Closed/stale requests close their FDs. Large payloads never use Binder arrays. See [AIDL threading](https://developer.android.com/develop/background-work/services/aidl).
 
-## Scope limits
-
-This is a single test document with one active host editor. It does not implement production leases, durable recovery drafts, full idempotent transactions, legacy import, LMATH, symbolic CAS, adaptive sampling, or an API for arbitrary third-party plugins. These remain later phases.
-
-The host entry and API dependency are Debug-only. The plugin's small launcher Activity is an installation/connection aid; it is not a second editor or a rendering service.
-
-Implementation references: [Android bound services](https://developer.android.com/develop/background-work/services/bound-services), [AIDL and Binder threading](https://developer.android.com/develop/background-work/services/aidl).
+The generic API/store are production-source dependencies. Math capability consumers/Activity remain Debug-only. Release/Profile contain no math capability, PoC Activity or Core. Real note conversion/production entry switching remain P5/P8.

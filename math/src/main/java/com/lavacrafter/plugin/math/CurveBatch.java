@@ -1,6 +1,6 @@
-package com.lavacrafter.plugin.api.math;
+package com.lavacrafter.plugin.math;
 
-import com.lavacrafter.plugin.api.PluginProtocol;
+import com.lavacrafter.plugin.math.MathProtocol;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,7 +30,7 @@ public final class CurveBatch {
         validateViewport(minX, maxX, minY, maxY);
         if (revision < 0 || computeNanos < 0 || !inputHash.matches("[0-9a-f]{64}")
                 || engine.isEmpty() || engine.length() > 80
-                || points.size() < 2 || points.size() > PluginProtocol.MAX_SAMPLES) {
+                || points.size() < 2 || points.size() > MathProtocol.MAX_SAMPLES) {
             throw new IllegalArgumentException("Invalid curve header");
         }
         Point previous = null;
@@ -82,7 +82,7 @@ public final class CurveBatch {
         long revision = data.readLong(); String hash = data.readUTF(); String engine = data.readUTF();
         double minX = data.readDouble(), maxX = data.readDouble(), minY = data.readDouble(), maxY = data.readDouble();
         long nanos = data.readLong(); int count = data.readInt();
-        if (count < 2 || count > PluginProtocol.MAX_SAMPLES) throw new IOException("Curve exceeds point budget");
+        if (count < 2 || count > MathProtocol.MAX_SAMPLES) throw new IOException("Curve exceeds point budget");
         List<Point> points = new ArrayList<>(count);
         for (int i = 0; i < count; i++) points.add(new Point(data.readDouble(), data.readDouble(), data.readBoolean()));
         if (data.read() != -1) throw new IOException("Trailing curve data");

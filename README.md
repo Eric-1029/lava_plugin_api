@@ -1,17 +1,20 @@
 # lava_plugin_api
 
-Apache-2.0 Android AIDL contract for an independently installed math compute service.
+Apache-2.0 contracts for independently installed Android plugins. Android API 24 minimum, compile SDK 37, JDK 17.
 
-The current `0.2.0-poc.1` API is experimental. The host owns editing UI, drawing, and committed documents; the plugin evaluates expressions and returns a bounded batch of numerical samples through a file descriptor. It does not embed a remote View or provide per-frame drawing RPCs.
+| Artifact | Responsibility | Runtime dependencies |
+| --- | --- | --- |
+| `com.lavacrafter.plugins:api:0.3.0-poc.1` | Base Binder discovery, peer identity, optional opaque document envelope/commit bridge | Android/Java only |
+| `com.lavacrafter.plugins:math:0.3.0-poc.1` | Math capability, editor projection, bounded curve batches | `api` only |
 
-## Build
+The base has no math types, evaluator, renderer, application package names or plugin implementation. Other plugins can depend on `api` alone and provide their own capability Binder. A base-only Echo capability test verifies this boundary.
 
-JDK 17, Android SDK 37, and `local.properties` with `sdk.dir` are required. The library minSdk is 24.
+The current artifacts are experimental and unpublished. Base wire **3/0**, math capability **1/0**, envelope **1**, math source **lava.math/1**, editor projection **math-editor/1** and engine version evolve independently. Wire 3 rejects historical PoC wires 1/2; update both development APKs together.
+
+Keep this checkout beside `lava_note` and `lava_math_plugin`; composite builds substitute both coordinates. Only the plugin APK depends on Symja Core. Both AARs package their public AIDL source.
 
 ```powershell
-.\gradlew.bat :api:assembleDebug
+.\gradlew.bat :api:testDebugUnitTest :api:assembleRelease :math:assembleRelease
 ```
 
-Both application repositories use a sibling composite build, substituting `com.lavacrafter.plugins:api:0.2.0-poc.1` with this `:api` module. Keep all three repositories side by side. No artifact has been published to a remote Maven repository.
-
-See [PROTOCOL_POC.md](docs/PROTOCOL_POC.md) for the wire format, trust checks, threading, and ownership rules. This is not a stable v1 or a general plugin framework.
+See [the protocol](docs/PROTOCOL_POC.md). Artifact publication, third-party discovery and production trust configuration remain later migration phases.
