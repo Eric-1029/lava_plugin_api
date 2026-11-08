@@ -1,6 +1,6 @@
 plugins { id("com.android.library") }
 group = "com.lavacrafter.plugins"
-version = "0.4.0-poc.1"
+version = "0.5.0-poc.1"
 android {
     namespace = "com.lavacrafter.plugin.math"
     compileSdk = 37
@@ -12,4 +12,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-dependencies { api(project(":api")) }
+dependencies {
+    api(project(":api"))
+    testImplementation("junit:junit:4.13.2")
+}

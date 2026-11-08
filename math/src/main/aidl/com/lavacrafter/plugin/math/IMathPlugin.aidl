@@ -8,4 +8,7 @@ interface IMathPlugin {
         double minX, double maxX, double minY, double maxY, int sampleCount, in ParcelFileDescriptor output);
     oneway void cancel(String sessionId, long generation);
     oneway void closeSession(String sessionId);
+    oneway void evaluateExact(String sessionId, long generation, long sourceRevision, String expression,
+        int budgetMillis, in ParcelFileDescriptor output);
+    oneway void cancelExact(String sessionId, long generation);
 }
