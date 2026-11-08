@@ -40,6 +40,7 @@ public class CapabilityContractTest {
             output.setDataPosition(0); assertEquals("hello", output.readString());
         } finally { input.recycle(); output.recycle(); }
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.lavacrafter.plugin.math.IMathPlugin"));
+        assertThrows(ClassNotFoundException.class, () -> Class.forName("com.lavacrafter.plugin.api.document.DocumentEnvelope"));
     }
 
     @Test public void incompatibleBaseOrCapabilityDoesNotGrantBinder() {

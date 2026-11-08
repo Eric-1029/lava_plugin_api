@@ -1,24 +1,20 @@
 # lava_plugin_api
 
-Apache-2.0 contracts for independently installed Android plugins. Android API 24 minimum, compile SDK 37, JDK 17.
+Apache-2.0 transport contracts for independent Android compute plugins. Android API24 minimum, compile SDK37, JDK17.
 
-| Artifact | Responsibility | Runtime dependencies |
+| Artifact | Owns | Runtime dependencies |
 | --- | --- | --- |
-| `com.lavacrafter.plugins:api:0.3.0-poc.1` | Base Binder discovery, peer identity, optional opaque document envelope/commit bridge | Android/Java only |
-| `com.lavacrafter.plugins:math:0.3.0-poc.1` | Math capability, editor projection, bounded curve batches | `api` only |
+| `com.lavacrafter.plugins:api:0.4.0-poc.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
+| `com.lavacrafter.plugins:math:0.4.0-poc.1` | Compute session, bounded expression/curve transport, cancellation | `api` only |
 
-Target boundary: API transports data only; lava_note owns all persistence/UI and the plugin owns Core computation. The current P4 document bridge/envelope and editor projection are checkpoint interfaces scheduled for removal in P5-A; the current API cannot output exact results. See [the review](../lava_math_plugin/plan/reviews/2026-11-08-goal-alignment.md).
+Base wire **3/0** is unchanged; math capability is **2/0** and rejects the old save-oriented major1. Both experimental APKs must update together. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
 
-The base has no math types, evaluator, renderer, application package names or plugin implementation. Other plugins can depend on `api` alone and provide their own capability Binder. A base-only Echo capability test verifies this boundary.
+The API has no evaluator, renderer, editor projection, document codec, save callback or database. lava_note owns all source/draft/layout/ID/storage/migration; the plugin only computes with Symja Core. `DocumentEnvelope` moved into host storage; math-editor/LMATH are not compute transport formats.
 
-The current artifacts are experimental and unpublished. Base wire **3/0**, math capability **1/0**, envelope **1**, math source **lava.math/1**, editor projection **math-editor/1** and engine version evolve independently. Wire 3 rejects historical PoC wires 1/2; update both development APKs together.
-
-Keep this checkout beside `lava_note` and `lava_math_plugin`; composite builds substitute both coordinates. Only the plugin APK depends on Symja Core. Both AARs package their public AIDL source.
+Current results are numerical CurveBatch only. Exact symbolic results are required but remain **P5-B**, not a capability claimed by this artifact. See [protocol](docs/PROTOCOL_POC.md), [architecture](../lava_note/docs/ARCHITECTURE_AND_MIGRATION_PLAN.md) and [plan](../lava_math_plugin/plan/phase-05-feature-migration.md).
 
 ```powershell
-.\gradlew.bat :api:testDebugUnitTest :api:assembleRelease :math:assembleRelease
+.\gradlew.bat :api:testDebugUnitTest :api:assembleRelease :math:assembleRelease :api:lintDebug :math:lintDebug
 ```
 
-See [the protocol](docs/PROTOCOL_POC.md). Artifact publication, third-party discovery and production trust configuration remain later migration phases.
-
-Runtime acceptance is maintained on API24 only. Compile SDK 37 is a separate build setting and does not add an API37 acceptance matrix.
+Only API24 runtime acceptance is maintained. Compile/target SDK settings are separate from that maintenance scope. Publication, discovery and production entry migration remain later phases.
