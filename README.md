@@ -18,3 +18,5 @@ Keep this checkout beside `lava_note` and `lava_math_plugin`; composite builds s
 ```
 
 See [the protocol](docs/PROTOCOL_POC.md). Artifact publication, third-party discovery and production trust configuration remain later migration phases.
+
+Runtime acceptance is maintained on API24 only. Compile SDK 37 is a separate build setting and does not add an API37 acceptance matrix.
