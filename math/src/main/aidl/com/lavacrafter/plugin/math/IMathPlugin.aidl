@@ -11,4 +11,6 @@ interface IMathPlugin {
     oneway void evaluateExact(String sessionId, long generation, long sourceRevision, String expression,
         int budgetMillis, in ParcelFileDescriptor output);
     oneway void cancelExact(String sessionId, long generation);
+    oneway void evaluateInputs(String sessionId, long generation, long sourceRevision, in String[] inputs,
+        int budgetMillis, in ParcelFileDescriptor output);
 }

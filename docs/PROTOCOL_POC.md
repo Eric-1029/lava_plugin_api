@@ -1,12 +1,12 @@
 # Compute-only PoC contract
 
-P5-B implementation: artifacts **0.5.0-poc.1**, base wire **3/0**, math capability **2/1** (`com.lavacrafter.math`), CurveBatch format2. This replaces the unpublished math-major1 document/save protocol, without a compatibility bridge. MathResult format1 adds exact results without changing CurveBatch2 or existing AIDL transaction IDs.
+Current P5-C C2-1: base artifact **0.5.0-poc.1** / wire **3/0**, math artifact **0.6.0-poc.1** / capability **2/2** (`com.lavacrafter.math`). ScalarBatch1 adds raw scalar batches; MathResult1, CurveBatch2 and existing AIDL transaction IDs remain unchanged. The older unpublished math-major1 document/save protocol is rejected.
 
 ## Ownership
 
 lava_note owns all mathematical document/UI/edit state, object IDs, persistence formats, drafts, revisions, transactions, imports, backups and files. The plugin receives mathematical input, computes with Core and returns results; it never creates a document/ID, opens a source file, requests a save or supplies editor state. The API only defines computation data and transport.
 
-The base artifact has no math or persistence types. Its Echo test runs with no math classes and verifies the former DocumentEnvelope class is absent. The math extension has no editor DTO or document-host bridge. Host production storage no longer needs an API dependency; the current compute integration remains Debug-only until P5-C.
+The base artifact has no math or persistence types. Its Echo test runs with no math classes and verifies the former DocumentEnvelope class is absent. The math extension has no editor DTO or document-host bridge. Host production storage no longer needs an API dependency; P5-C C2-1 now provides a main-source scalar client in all host variants; existing production editing/sampling consumers have not yet switched.
 
 ## Base and trust
 
@@ -14,7 +14,7 @@ The base artifact has no math or persistence types. Its Echo test runs with no m
 
 `getCapability(id, major, requiredMinor)` returns a compatible Binder or null. Math major1, unknown IDs or a required minor above supported are rejected. Capability changes do not change base wire if base methods stay the same.
 
-The applications retain explicit Service binding, package visibility, matching certificates, the signature permission `com.lavacrafter.notes.debug.permission.BIND_LAVA_PLUGIN`, and actual Binder caller UID checks on RPCs/host callbacks. Known peer packages live in app configuration, never the API. Debug APKs use the same local key; arbitrary third-party discovery/signing is outside this phase.
+The applications retain explicit Service binding, package visibility, matching certificates, the signature permission `${hostApplicationId}.permission.BIND_LAVA_PLUGIN`, and actual Binder caller UID checks on RPCs/host callbacks. Known peer packages live in app configuration, never the API. Debug/Profile/Release use matching .debug/.profile/no-suffix peers. Debug and Profile APKs use the same local key; Release APKs must be signed with matching trusted certificates before installation. Publishing/discovery remains P8; arbitrary third-party discovery/signing is outside this phase.
 
 ## Calls
 
@@ -64,10 +64,25 @@ Only arithmetic/predicates/attributes/constants/elementary functions and upstrea
 
 The host adapts transport values into its own rendering/storage model. It rechecks session/generation/hash/engine and request revision before accepting, then associates an unchanged mathematical input with the current local source revision. Results do not change edit sequence, raw input, object IDs or dirty state. Formal save rebases the derived cache revision; changed input excludes an old cache from the saved source. Cached results on disconnect/reopen remain marked stale until recomputed. Draw/hit-test/export paths perform no IPC or algebra.
 
+
+## Raw scalar batches (math minor2)
+
+Math artifact **0.6.0-poc.1** adds only `evaluateInputs(sessionId, generation, sourceRevision, String[] inputs, budgetMillis, outputFd)` after all six existing methods. Base artifact **0.5.0-poc.1** and wire3/0 are unchanged. Request this method only after math2/2 negotiation succeeds. A2/1 caller continues to request the existing methods and closed MathResult1 node set.
+
+The batch occupies the existing exact lane and completes through `onExactEvaluated`; `cancelExact` cancels it. It does not create another callback/lifecycle protocol. Generations are shared with `evaluateExact`, so a consumer must not independently dispatch both methods using the same session lane. At most16 scalar fields,2048 UTF-16 characters per field and8192 total characters are accepted. Field order, including duplicate and malformed fields, is preserved. They are raw scalar expressions, not equations or free-variable graphs; blanks/variables/unsupported syntax return per-field Unsupported. Field errors do not discard valid neighbours. A malformed batch header/FD instead reports a transport error and cannot publish partial output.
+
+Core interprets supported arithmetic/LaTeX fractions, roots, constants, log bases, elementary functions, and bounded finite sums in the plugin. The normalizer retains Pi/E and integer strings, never routes them through Double; scientific literals explicitly remain approximate. Sum bounds are also validated/evaluated by Core, with power/term/expansion limits. Before Core parsing, normalized input is limited to32 delimiter levels,1024 tokens and128 arithmetic operators; expansion≤16384 characters. The complete existing input/graph dialect still needs C2-2 alignment. The scalar interpreter temporarily coexists with the legacy host parser until C2-2/C2-3 replace all consumers; it is not a second evaluator added to the host. This is bounded input support, not full TeX/CAS. When a finite closed constant uses a supported Core head whose exact output cannot fit the closed MathResult1 operator set, the result is explicitly Approximate with a Decimal value/message, rather than inventing a new wire node or claiming exactness. The six required basic exact results remain Exact.
+
+Budget0..2000ms is shared by the whole batch, not multiplied by field count. Remaining fields receive Timeout when it expires. Process Core initialization is performed on the worker before the scalar computation budget begins, and remains inside the host15s transport deadline; zero-budget batches do not themselves initialize Core. The service prewarms Core off the main thread. Cooperative cancellation and Core's absolute deadline still apply to computation. Integer/Boolean evaluator groups and inverse-trigonometric rule tables supplement the restricted initialization; other Core functions remain blocked by AST validation.
+
+`ScalarBatch` format1: big-endian int32 format, int32 count, then for each result int32 byte length and an entire MathResult1 blob. Maximum1,100,000bytes; each entry≤64KiB, count1..16, exact EOF. Entries have the same revision/engine and never Unevaluated. Unknown formats/counts/lengths/truncation/trailing bytes fail decoding. Each entry's hash is SHA256 of its exact raw input, including whitespace/LaTeX, not the normalized Core text. The host checks session, generation, raw hash, field count/order, revision and announced engine before adapting results to its own models. Neither batch nor MathResult is a host persistence format.
+
+The application-scoped host client serializes batches with a cancellable mutex. Each call owns one short-lived binding/session/output file and closes them on success, failure, cancellation or timeout. Main-thread callers suspend; negotiation, identity lookup, parsing, result IO/decoding run in the background. It has no source/write callback and does not mutate edit state; actual editor freshness/submit integration is C2-2. Draw/hit/export must continue to consume prepared state rather than call this client synchronously.
+
 ## Host-local storage and migration
 
 Host storage is outside this protocol. lava_note locally commits its own encoded document, revision and idempotent receipt in oneSQLite transaction using PERSIST/FULL, separately retaining ordered drafts and a single-writer lease. Saving is allowed when compute is missing, dead or incompatible; stale results do not prevent source/layout publication. Late local save completion cannot replace newer input or close an editor with newer edits.
 
-The host reads old P4 LMATH payload1 and math-editor/1 drafts, retains object IDs and upgrades to host payload3 with local editor width/visibility and an optional host-owned exact cache (payload2 is also readable). Generic host SQLite schema2 discards old unpublished staging/pending writes without promoting them. These versions are host persistence versions, independent of math capability2/1, MathResult1 or CurveBatch2. Real v7 source reading remains existing host code; full v7 conversion/real workspace migration is P5-C, not a plugin importer.
+The host reads old P4 LMATH payload1 and math-editor/1 drafts, retains object IDs and upgrades to host payload3 with local editor width/visibility and an optional host-owned exact cache (payload2 is also readable). Generic host SQLite schema2 discards old unpublished staging/pending writes without promoting them. These versions are host persistence versions, independent of math capability2/1, MathResult1 or CurveBatch2. P5-C C1 now upgrades real host source7 to8 while retaining original bytes; production consumer migration remains C2/C3. It is not a plugin importer.
 
 References: [Android AIDL threading](https://developer.android.com/develop/background-work/services/aidl), [SQLite atomic commit](https://www.sqlite.org/atomiccommit.html). API24 is the maintained runtime acceptance target; physical power-cut guarantees are not claimed.

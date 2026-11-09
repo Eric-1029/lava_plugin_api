@@ -5,11 +5,13 @@ Apache-2.0 transport contracts for independent Android compute plugins. Android 
 | Artifact | Owns | Runtime dependencies |
 | --- | --- | --- |
 | `com.lavacrafter.plugins:api:0.5.0-poc.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
-| `com.lavacrafter.plugins:math:0.5.0-poc.1` | Compute session, bounded expression/curve/exact-value transport, cancellation | `api` only |
+| `com.lavacrafter.plugins:math:0.6.0-poc.1` | Compute session, bounded expression/curve/exact-value transport, cancellation | `api` only |
 
-Base wire **3/0** is unchanged; math capability is **2/1** and rejects the old save-oriented major1. Both experimental APKs must update together. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
+Base wire **3/0** is unchanged; math capability is **2/2** and rejects the old save-oriented major1. Use the matching math artifact in both APKs for the new scalar extension; older2/0 and2/1 computation clients retain their existing methods/formats. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
 
 The API has no evaluator, renderer, editor projection, document codec, save callback or database. lava_note owns all source/draft/layout/ID/storage/migration; the plugin only computes with Symja Core. `DocumentEnvelope` moved into host storage; math-editor/LMATH are not compute transport formats.
+
+P5-C C2-1 adds ordered raw scalar batches for real input forms, using the existing exact lane/cancellation and closed result format. Main host transport is available in all variants; editing/sampling consumers still await migration.
 
 Results are separate numerical `CurveBatch` and structured `MathResult` transports. Exact integers/rationals use decimal integer strings; optional approximations never replace them. The base wire stays unchanged when the math capability evolves. See [protocol](docs/PROTOCOL_POC.md), [architecture](../lava_note/docs/ARCHITECTURE_AND_MIGRATION_PLAN.md) and [plan](../lava_math_plugin/plan/phase-05-feature-migration.md).
 
@@ -17,4 +19,4 @@ Results are separate numerical `CurveBatch` and structured `MathResult` transpor
 .\gradlew.bat :api:testDebugUnitTest :math:testDebugUnitTest :api:assembleRelease :math:assembleRelease :api:lintDebug :math:lintDebug
 ```
 
-Only API24 runtime acceptance is maintained. Compile/target SDK settings are separate from that maintenance scope. Publication, discovery and production entry migration remain later phases.
+Only API24 runtime acceptance is maintained. Compile/target SDK settings are separate from that maintenance scope. Publication, discovery and production consumer migration remain C2-2/C2-3 work.
