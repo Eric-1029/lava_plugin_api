@@ -13,4 +13,7 @@ interface IMathPlugin {
     oneway void cancelExact(String sessionId, long generation);
     oneway void evaluateInputs(String sessionId, long generation, long sourceRevision, in String[] inputs,
         int budgetMillis, in ParcelFileDescriptor output);
+    oneway void evaluateGraph(String sessionId, long generation, long sourceRevision, String input, String defaultVariable,
+        double minAxis, double maxAxis, double minValue, double maxValue, double domainMin, double domainMax,
+        int sampleCount, int budgetMillis, in ParcelFileDescriptor output);
 }
