@@ -11,7 +11,7 @@ Base wire **3/0** is unchanged; math capability is **2/2** and rejects the old s
 
 The API has no evaluator, renderer, editor projection, document codec, save callback or database. lava_note owns all source/draft/layout/ID/storage/migration; the plugin only computes with Symja Core. `DocumentEnvelope` moved into host storage; math-editor/LMATH are not compute transport formats.
 
-P5-C C2-1 adds ordered raw scalar batches for real input forms, using the existing exact lane/cancellation and closed result format. Main host transport is available in all variants; editing/sampling consumers still await migration.
+P5-C C2-1 adds ordered raw scalar batches for real input forms, using the existing exact lane/cancellation and closed result format. Main host transport is available in all variants; numeric creation and point/radius settings now use this client; function/geometry/sampling consumers still await migration.
 
 Results are separate numerical `CurveBatch` and structured `MathResult` transports. Exact integers/rationals use decimal integer strings; optional approximations never replace them. The base wire stays unchanged when the math capability evolves. See [protocol](docs/PROTOCOL_POC.md), [architecture](../lava_note/docs/ARCHITECTURE_AND_MIGRATION_PLAN.md) and [plan](../lava_math_plugin/plan/phase-05-feature-migration.md).
 
