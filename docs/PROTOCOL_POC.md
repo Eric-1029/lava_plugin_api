@@ -1,6 +1,6 @@
 # Compute-only PoC contract
 
-Current P5-C C2-R2 function solving: base artifact **0.5.0-poc.1** / wire **3/0**, math artifact **0.8.0-poc.1** / capability **2/4** (`com.lavacrafter.math`). GraphSolve1 adds bounded numerical zeros/extrema/crossings for host constructions; GraphResult1, ScalarBatch1, MathResult1, CurveBatch2 and existing AIDL transaction IDs remain unchanged. The older unpublished math-major1 document/save protocol is rejected.
+Current P5-C C2-R2 exact geometry: base artifact **0.5.0-poc.1** / wire **3/0**, math artifact **0.9.0-poc.1** / capability **2/5** (`com.lavacrafter.math`). GeometryEval1 adds exact constructions and measurements; GraphSolve1 (2/4) adds numerical zeros/extrema/crossings. GraphResult1, ScalarBatch1, MathResult1, CurveBatch2 and existing AIDL transaction IDs remain unchanged. The older unpublished math-major1 document/save protocol is rejected.
 
 ## Ownership
 
@@ -111,6 +111,35 @@ The result is GraphSolve1 (≤80KiB, strict EOF): format int32, revision int64, 
 Root finding keeps the former host rules: uniform sampling (512..16384 by span), sign-change bisection to1e-6, residual minimisation for tangent roots, merging within8e-6; extrema use240 samples with local refinement; circles accept the former residual/radius tolerances. All values are approximate numerical candidates, not exact answers. The0..2000ms budget is shared by the batch; problems after it expires report Timeout, and cancellation discards the whole output. Failing problems do not discard valid neighbours.
 
 The host computes these off the main thread and caches only Ready/Unsupported outcomes by problem content, so an answer is reused only for an identical problem. Constructions stay synchronous lookups: a preview waits for its own answers before it can be committed; a dependent widget keeps its previous geometry while an answer is pending, timed out or unreachable, and is removed only when a Ready answer shows the construction no longer exists. Exact construction results are not part of this format.
+
+## Exact geometry (math minor5)
+
+Math artifact **0.9.0-poc.1** appends `evaluateGeometry(sessionId, generation, sourceRevision, byte[] request, budgetMillis, outputFd)` as transaction10. Call it only after math2/5 negotiation. It uses the **exact lane**, `onExactEvaluated` and `cancelExact`, sharing generations with `evaluateExact`/`evaluateInputs`. No callback, base-wire, MathResult1 node or operator change.
+
+The request is GeometryEval1 (≤128KiB, strict EOF, decoded on the worker): format int32, item count int32 (1..16), then per item kind int32, operand count int32 and operands. An operand is tagged int32: RAW1 + modified UTF (a user's raw input, scalar dialect of `evaluateInputs`, ≤2048 characters, 8192 per batch), VALUE2 + a MathResult1 value node (an exact value from an earlier result, so constructions chain; Decimal nodes and the variable x are rejected), or APPROXIMATE3 + float64 (a host double, finite and ≤1e12; never guessed into an exact number). Kinds, with operand count → outputs:
+
+| Kind | Operands | Outputs (max candidates) |
+| --- | --- | --- |
+| MIDPOINT1 | x1 y1 x2 y2 | x y |
+| DIVISION2 | x1 y1 x2 y2 k n | point k/n along the segment |
+| LINE_LINE3 | two lines as point pairs | crossing (0..1; none when parallel) |
+| CIRCLE_3P4 | three points | cx cy r (none when collinear) |
+| LINE_CIRCLE5 | line point pair, cx cy r | crossings of the infinite line (0..2) |
+| CIRCLE_CIRCLE6 | c1x c1y r1 c2x c2y r2 | crossings (0..2) |
+| ROTATE7 | x y px py degrees | rotated point |
+| MIRROR_LINE8 / PROJECT9 | x y, axis point pair | reflection / foot of the perpendicular |
+| PARALLEL10 / PERPENDICULAR11 | reference pair, through point, length | line endpoints |
+| PERPENDICULAR_BISECTOR12 / EXTEND13 | segment pair, length | line endpoints |
+| TANGENT14 | cx cy r px py length | tangent at the circle point towards p |
+| ANGLE_BISECTOR15 | a, vertex, b, length | line endpoints |
+| LENGTH16 / ANGLE17 | x1 y1 x2 y2 | distance / direction in degrees (atan2 convention, atan2(0,0)=0) |
+| CIRCLE_MEASURES18 | r | diameter circumference area |
+
+Each kind follows the host's own definition, including its degenerate fallbacks (for example a zero-length reference uses the x direction), so an exact answer always describes the object the host draws. Multi-solution kinds return every real candidate; the host chooses the one matching its own drawn point by approximation.
+
+The result is GeometryEval1 (≤1,100,000 bytes, strict EOF): format int32, revision int64, engine modified UTF, solution count int32, then per solution the SHA-256 of the item's canonical encoding, status int32 (Ready0, Unsupported1, Timeout2), candidate count int32 (≤2) and per candidate an arity int32 followed by length-prefixed MathResult1 blobs. Every output carries the item hash, revision and engine; the host checks order, hashes, candidate limits and arities. Outputs are Exact only when every operand is exact; any approximate operand makes every output of the item Approximate. An exact value outside the closed node set (for example ArcTan of a non-special value) is Approximate with a decimal, never a new node. Square roots stay exact only for rational radicands of at most 24 digits per part; larger ones are Approximate instead of spending the budget on factoring. Two-argument ArcTan is avoided because restricted Core does not evaluate its conditional expansion. The 0..2000ms budget is shared by the batch.
+
+The host keeps its double geometry as the drawing and interaction projection and only asks for items with at least one exact operand, so dragging free (approximate) points causes no IPC. Answers are stored by the host as derived values bound to the exact double bits they describe; they are caches, not a document format.
 
 ## Host-local storage and migration
 

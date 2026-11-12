@@ -18,4 +18,6 @@ interface IMathPlugin {
         int sampleCount, int budgetMillis, in ParcelFileDescriptor output);
     oneway void solveGraphs(String sessionId, long generation, long sourceRevision, in byte[] request,
         int budgetMillis, in ParcelFileDescriptor output);
+    oneway void evaluateGeometry(String sessionId, long generation, long sourceRevision, in byte[] request,
+        int budgetMillis, in ParcelFileDescriptor output);
 }

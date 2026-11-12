@@ -63,12 +63,12 @@ public final class MathResult {
             return result;
         } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("Malformed exact result", e); }
     }
-    private static void writeNode(DataOutputStream data, MathValue value) throws IOException {
+    static void writeNode(DataOutputStream data, MathValue value) throws IOException {
         data.writeUTF(value.kind.name()); data.writeUTF(value.text); data.writeUTF(value.denominator);
         data.writeUTF(value.operator == null ? "" : value.operator.name()); data.writeInt(value.arguments.size());
         for (MathValue child : value.arguments) writeNode(data, child);
     }
-    private static MathValue readNode(DataInputStream data, int depth, int[] count) throws IOException {
+    static MathValue readNode(DataInputStream data, int depth, int[] count) throws IOException {
         if (depth > 32 || ++count[0] > 256) throw new IOException("Value tree exceeds budget");
         MathValue.Kind kind = MathValue.Kind.valueOf(data.readUTF()); String text = data.readUTF(), denominator = data.readUTF(), op = data.readUTF();
         int n = data.readInt(); if (n < 0 || n > 64) throw new IOException("Invalid value arity");
