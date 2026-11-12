@@ -5,9 +5,9 @@ Apache-2.0 transport contracts for independent Android compute plugins. Android 
 | Artifact | Owns | Runtime dependencies |
 | --- | --- | --- |
 | `com.lavacrafter.plugins:api:0.5.0-poc.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
-| `com.lavacrafter.plugins:math:0.7.0-poc.1` | Compute session, bounded scalar/function/curve/exact-value transport, cancellation | `api` only |
+| `com.lavacrafter.plugins:math:0.8.0-poc.1` | Compute session, bounded scalar/function/curve/exact-value transport, function solving for constructions, cancellation | `api` only |
 
-Base wire **3/0** is unchanged; math capability is **2/3** and rejects the old save-oriented major1. Use the matching math artifact in both APKs for the function extension; older2/0–2/2 computation clients retain their existing methods/formats. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
+Base wire **3/0** is unchanged; math capability is **2/4** and rejects the old save-oriented major1. Use the matching math artifact in both APKs for the solving extension; older2/0–2/3 computation clients retain their existing methods/formats. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
 
 The API has no evaluator, renderer, editor projection, document codec, save callback or database. lava_note owns all source/draft/layout/ID/storage/migration; the plugin only computes with Symja Core. `DocumentEnvelope` moved into host storage; math-editor/LMATH are not compute transport formats.
 

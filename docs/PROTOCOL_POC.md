@@ -1,6 +1,6 @@
 # Compute-only PoC contract
 
-Current P5-C C2-2 function input: base artifact **0.5.0-poc.1** / wire **3/0**, math artifact **0.7.0-poc.1** / capability **2/3** (`com.lavacrafter.math`). GraphResult1 adds raw function preparation and bounded approximate samples; ScalarBatch1, MathResult1, CurveBatch2 and existing AIDL transaction IDs remain unchanged. The older unpublished math-major1 document/save protocol is rejected.
+Current P5-C C2-R2 function solving: base artifact **0.5.0-poc.1** / wire **3/0**, math artifact **0.8.0-poc.1** / capability **2/4** (`com.lavacrafter.math`). GraphSolve1 adds bounded numerical zeros/extrema/crossings for host constructions; GraphResult1, ScalarBatch1, MathResult1, CurveBatch2 and existing AIDL transaction IDs remain unchanged. The older unpublished math-major1 document/save protocol is rejected.
 
 ## Ownership
 
@@ -87,9 +87,30 @@ Inputs are a raw function (≤2048 UTF-16 characters), default variable (`x` or 
 
 GraphResult1 is big-endian and at most300KiB, with strict EOF. Fields in order: format int32; revision int64; hash/engine modified UTF; status int32 (Ready0, Unsupported1, Timeout2); original expression body/independent variable modified UTF; orientation int32 (Y_OF_X1, X_OF_Y2); minAxis/maxAxis/minValue/maxValue/domainMin/domainMax float64; computeNanos int64; count int32; then each independent-axis/dependent-value/connected-to-previous float64/float64/boolean. `CurveBatch.Point.x/y` carry these axis/value pairs; they are not screen coordinates. Samples are approximate, strictly increasing in axis, uniformly include both requested range endpoints, and may contain NaN dependent values, never infinity. Out-of-domain values are NaN. A connection may not cross a NaN; midpoint/jump checks break discontinuities. The original unevaluated Core tree is sampled so removable holes are not erased. Failure statuses have an empty body and no samples; no partial geometry is published. Cancellation discards output instead of returning a status for a superseded request.
 
-The input hash is SHA256 of `input.length() + ":" + input + ":" + defaultVariable` encoded UTF-8 (length is UTF-16 units). Host additionally checks revision, announced engine, every range/domain endpoint and requested count before adapting to host-owned transient models. Stable source/object IDs, viewport/layout, storage, rendering and publication remain host concerns. The host prepares viewport-dependent geometry in the background for function editing, drawing, picking, labels, thumbnails and cold preview/PDF; these consumers perform no algebra or IPC while drawing/picking. Geometry constructions and dependency rebuilding remain C2-R2 work. GraphResult1 must never become the authoritative source format.
+The input hash is SHA256 of `input.length() + ":" + input + ":" + defaultVariable` encoded UTF-8 (length is UTF-16 units). Host additionally checks revision, announced engine, every range/domain endpoint and requested count before adapting to host-owned transient models. Stable source/object IDs, viewport/layout, storage, rendering and publication remain host concerns. The host prepares viewport-dependent geometry in the background for function editing, drawing, picking, labels, thumbnails and cold preview/PDF; these consumers perform no algebra or IPC while drawing/picking. Geometry constructions and dependency rebuilding use `solveGraphs` (math minor4). GraphResult1 must never become the authoritative source format.
 
 The producer engine key is now `symja-core-3.2.0/scalar-input-2/graph-input-2`. It also checks at most16 variable-dependent denominator factors from the unevaluated Core tree, breaking a connection when an endpoint is zero/nonfinite or its sign changes across the interval. This catches removable rational holes between samples, including factored repeated denominators. It is a bounded numerical continuity guard, not complete symbolic domain solving: multiple roots inside one interval or nonfactored even-multiplicity roots may require later domain/adaptive work. The engine change invalidates old derived geometry; capability2/3, GraphResult1, artifact0.7.0-poc.1 and base wire3/0 are unchanged.
+
+## Function solving for constructions (math minor4)
+
+Math artifact **0.8.0-poc.1** appends `solveGraphs(sessionId, generation, sourceRevision, byte[] request, budgetMillis, outputFd)` as transaction9 after the eight existing methods. Call it only after math2/4 negotiation. It uses the plot lane, `onEvaluated` and `cancel`, exactly like `evaluateGraph`; no callback, base-wire or MathResult1 change. It replaces the host's former exp4j evaluation inside geometry constructions: the host keeps range selection, line representations, tolerance-free coordinate geometry and the choice of the candidate nearest to a user's guess, while every evaluation of a raw function happens in the plugin.
+
+The request is a GraphSolve1 blob (≤40KiB, big-endian, strict EOF), decoded on the worker so a malformed batch reports a transport error. Format int32, problem count int32 (1..16), then per problem: kind int32, input/variable/second input/second variable modified UTF, minAxis/maxAxis float64, parameter count int32 and float64 parameters. Inputs share the raw function dialect, ≤2048 UTF-16 characters and the existing parsing of `evaluateGraph`; the batch is limited to 8192 characters. Ranges are finite, ±1e8 and ordered; equal endpoints request a single axis value (closed domain endpoints). Kinds:
+
+| Kind | Meaning | Parameters |
+| --- | --- | --- |
+| ZEROS1 | roots of f on [min,max] | none |
+| MINIMA2 / MAXIMA3 | local extrema of f | none |
+| LINE4 | crossings with the infinite line through (x0,y0) with direction (dx,dy) | x0,y0,dx,dy (not both zero) |
+| CIRCLE5 | crossings with a circle | cx,cy,r (r>0) |
+| FUNCTION6 | crossings with g; equal orientations share the axis, otherwise f is y(x) and g is x(y) answering only inside its own axis gate | gateMin,gateMax |
+| VALUES7 | f at listed axis values; min/max are NaN | 1..64 axis values |
+
+The result is GraphSolve1 (≤80KiB, strict EOF): format int32, revision int64, engine modified UTF, computeNanos int64, solution count int32, then per solution status int32 (Ready0, Unsupported1, Timeout2), the SHA-256 of the problem's canonical encoding, orientation int32 (Y_OF_X1/X_OF_Y2 when Ready, else0), point count int32 and float64 pairs. Points are math (x,y) candidates; for VALUES they are (axis,value) pairs whose value may be NaN for undefined points. At most1024 points per problem and4096 per result; a problem with more candidates is Unsupported rather than silently truncated. Solutions keep request order; the host checks revision, engine, order/hashes, VALUES axes and coordinate bounds before use.
+
+Root finding keeps the former host rules: uniform sampling (512..16384 by span), sign-change bisection to1e-6, residual minimisation for tangent roots, merging within8e-6; extrema use240 samples with local refinement; circles accept the former residual/radius tolerances. All values are approximate numerical candidates, not exact answers. The0..2000ms budget is shared by the batch; problems after it expires report Timeout, and cancellation discards the whole output. Failing problems do not discard valid neighbours.
+
+The host computes these off the main thread and caches only Ready/Unsupported outcomes by problem content, so an answer is reused only for an identical problem. Constructions stay synchronous lookups: a preview waits for its own answers before it can be committed; a dependent widget keeps its previous geometry while an answer is pending, timed out or unreachable, and is removed only when a Ready answer shows the construction no longer exists. Exact construction results are not part of this format.
 
 ## Host-local storage and migration
 

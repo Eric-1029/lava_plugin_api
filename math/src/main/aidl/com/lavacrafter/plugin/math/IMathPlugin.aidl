@@ -16,4 +16,6 @@ interface IMathPlugin {
     oneway void evaluateGraph(String sessionId, long generation, long sourceRevision, String input, String defaultVariable,
         double minAxis, double maxAxis, double minValue, double maxValue, double domainMin, double domainMax,
         int sampleCount, int budgetMillis, in ParcelFileDescriptor output);
+    oneway void solveGraphs(String sessionId, long generation, long sourceRevision, in byte[] request,
+        int budgetMillis, in ParcelFileDescriptor output);
 }
