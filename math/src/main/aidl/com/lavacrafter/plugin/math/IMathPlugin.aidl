@@ -20,4 +20,7 @@ interface IMathPlugin {
         int budgetMillis, in ParcelFileDescriptor output);
     oneway void evaluateGeometry(String sessionId, long generation, long sourceRevision, in byte[] request,
         int budgetMillis, in ParcelFileDescriptor output);
+    /** math2/6, exact lane: writes one GraphAnalysis1 for the raw function input. */
+    oneway void analyzeGraph(String sessionId, long generation, long sourceRevision, String input, String defaultVariable,
+        int budgetMillis, in ParcelFileDescriptor output);
 }
