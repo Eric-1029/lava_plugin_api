@@ -23,4 +23,11 @@ interface IMathPlugin {
     /** math2/6, exact lane: writes one GraphAnalysis1 for the raw function input. */
     oneway void analyzeGraph(String sessionId, long generation, long sourceRevision, String input, String defaultVariable,
         int budgetMillis, in ParcelFileDescriptor output);
+    /**
+     * math2/7, plot lane: recognizes a parametric, polar or implicit curve in the raw input and writes one
+     * CurveResult1, reported through onEvaluated.
+     */
+    oneway void evaluateCurve(String sessionId, long generation, long sourceRevision, String input,
+        double parameterMin, double parameterMax, double minX, double maxX, double minY, double maxY,
+        double unitsPerPixelX, double unitsPerPixelY, int maxPoints, int budgetMillis, in ParcelFileDescriptor output);
 }

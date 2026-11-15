@@ -5,7 +5,7 @@ Apache-2.0 transport contracts for independent Android compute plugins. Android 
 | Artifact | Owns | Runtime dependencies |
 | --- | --- | --- |
 | `com.lavacrafter.plugins:api:0.5.0-poc.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
-| `com.lavacrafter.plugins:math:0.10.0-poc.1` | Compute session, bounded scalar/function/curve/exact-value transport, function solving, exact geometry for constructions, function domain analysis (conditions and holes), cancellation | `api` only |
+| `com.lavacrafter.plugins:math:0.11.0-poc.1` | Compute session, bounded scalar/function/curve/exact-value transport, function solving, exact geometry for constructions, function domain analysis (conditions and holes), parametric/polar/implicit curves, cancellation | `api` only |
 
 Base wire **3/0** is unchanged; math capability is **2/5** and rejects the old save-oriented major1. Use the matching math artifact in both APKs for the geometry extension; older2/0–2/4 computation clients retain their existing methods/formats. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
 
