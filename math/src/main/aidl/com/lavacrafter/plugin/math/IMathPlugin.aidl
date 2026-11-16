@@ -30,4 +30,10 @@ interface IMathPlugin {
     oneway void evaluateCurve(String sessionId, long generation, long sourceRevision, String input,
         double parameterMin, double parameterMax, double minX, double maxX, double minY, double maxY,
         double unitsPerPixelX, double unitsPerPixelY, int maxPoints, int budgetMillis, in ParcelFileDescriptor output);
+    /**
+     * math2/8, exact lane: writes one DerivativeEval for the encoded DerivativeEval.Request (the raw
+     * function and up to 16 positions), reported through onExactEvaluated.
+     */
+    oneway void differentiate(String sessionId, long generation, long sourceRevision, in byte[] request,
+        int budgetMillis, in ParcelFileDescriptor output);
 }
