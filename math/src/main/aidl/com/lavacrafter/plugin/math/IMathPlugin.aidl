@@ -36,4 +36,10 @@ interface IMathPlugin {
      */
     oneway void differentiate(String sessionId, long generation, long sourceRevision, in byte[] request,
         int budgetMillis, in ParcelFileDescriptor output);
+    /**
+     * math2/9, exact lane: writes one SolveEval for the encoded SolveEval.Request (the exact solution
+     * set of a zero, extremum or crossing construction on an axis range), reported through onExactEvaluated.
+     */
+    oneway void solveExact(String sessionId, long generation, long sourceRevision, in byte[] request,
+        int budgetMillis, in ParcelFileDescriptor output);
 }
