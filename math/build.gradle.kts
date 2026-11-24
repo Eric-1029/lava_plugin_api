@@ -1,6 +1,6 @@
 plugins { id("com.android.library") }
 group = "com.lavacrafter.plugins"
-version = "0.13.0-poc.1"
+version = "1.0.0-alpha.1"
 android {
     namespace = "com.lavacrafter.plugin.math"
     compileSdk = 37

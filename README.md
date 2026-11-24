@@ -4,8 +4,10 @@ Apache-2.0 transport contracts for independent Android compute plugins. Android 
 
 | Artifact | Owns | Runtime dependencies |
 | --- | --- | --- |
-| `com.lavacrafter.plugins:api:0.5.0-poc.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
-| `com.lavacrafter.plugins:math:0.13.0-poc.1` | Compute session, bounded scalar/function/curve/exact-value transport, function solving, exact geometry for constructions, function domain analysis (conditions and holes), parametric/polar/implicit curves, exact derivatives and slopes, exact solution sets of zeros/extrema/crossings, cancellation | `api` only |
+| `com.lavacrafter.plugins:api:1.0.0-alpha.1` | Base negotiation, capability Binder, peer identity | Android/Java only |
+| `com.lavacrafter.plugins:math:1.0.0-alpha.1` | Compute session, bounded scalar/function/curve/exact-value transport, function solving, exact geometry for constructions, function domain analysis (conditions and holes), parametric/polar/implicit curves, exact derivatives and slopes, exact solution sets of zeros/extrema/crossings, cancellation | `api` only |
+
+The released contract (versions, methods by capability minor, optional-capability and error rules) is [docs/PROTOCOL.md](docs/PROTOCOL.md); format details and history are in [docs/PROTOCOL_POC.md](docs/PROTOCOL_POC.md).
 
 Base wire **3/0** is unchanged; math capability is **2/9** (2/5 exact geometry, 2/6 domain analysis, 2/7 curves, 2/8 derivatives, 2/9 exact solution sets) and rejects the old save-oriented major1. Use the matching math artifact in both APKs for the geometry extension; older2/0–2/4 computation clients retain their existing methods/formats. Public AIDL is packaged in the AARs. Sibling composite builds substitute these unpublished coordinates; build API → plugin → host sequentially.
 
