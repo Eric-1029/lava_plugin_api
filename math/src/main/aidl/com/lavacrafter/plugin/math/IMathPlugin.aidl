@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.lavacrafter.plugin.math;
 import android.os.ParcelFileDescriptor;
 import com.lavacrafter.plugin.math.IMathEvents;

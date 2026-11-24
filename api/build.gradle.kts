@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 plugins { id("com.android.library") }
 group = "com.lavacrafter.plugins"
 version = "1.0.0-alpha.1"
