@@ -87,7 +87,10 @@ public final class CurveBatch {
         List<Point> points = new ArrayList<>(count);
         for (int i = 0; i < count; i++) points.add(new Point(data.readDouble(), data.readDouble(), data.readBoolean()));
         if (data.read() != -1) throw new IOException("Trailing curve data");
-        return new CurveBatch(revision, hash, engine, minX, maxX, minY, maxY, nanos, points);
+        // Well framed but invalid content is a decode failure like any other (an IOException).
+        try {
+            return new CurveBatch(revision, hash, engine, minX, maxX, minY, maxY, nanos, points);
+        } catch (IllegalArgumentException | NullPointerException error) { throw new IOException("Invalid curve batch", error); }
     }
 
     public static String hashExpression(String expression) {

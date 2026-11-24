@@ -82,8 +82,10 @@ public final class GraphAnalysis {
             throw new IllegalStateException("Analysis is for another input or revision");
     }
 
+    /** Nothing is written when the analysis is over budget. */
     public void write(OutputStream output) throws IOException {
-        DataOutputStream data = new DataOutputStream(output);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream data = new DataOutputStream(bytes);
         data.writeInt(FORMAT); data.writeLong(revision); data.writeUTF(inputHash); data.writeUTF(engine);
         data.writeInt(status); data.writeUTF(variable); data.writeInt(orientation); data.writeBoolean(complete);
         data.writeLong(computeNanos); data.writeInt(conditions.size());
@@ -94,7 +96,8 @@ public final class GraphAnalysis {
             data.writeDouble(h.axisApproximate); data.writeDouble(h.valueApproximate);
         }
         data.flush();
-        if (data.size() > MAX_BYTES) throw new IOException("Analysis exceeds byte budget");
+        if (bytes.size() > MAX_BYTES) throw new IOException("Analysis exceeds byte budget");
+        bytes.writeTo(output);
     }
 
     public static GraphAnalysis read(InputStream input) throws IOException {

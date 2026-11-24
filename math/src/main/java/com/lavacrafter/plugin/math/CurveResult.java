@@ -79,8 +79,10 @@ public final class CurveResult {
             throw new IllegalStateException("Curve is for another input, revision or range");
     }
 
+    /** Nothing is written when the result is over budget. */
     public void write(OutputStream output) throws IOException {
-        DataOutputStream data = new DataOutputStream(output);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream data = new DataOutputStream(bytes);
         data.writeInt(FORMAT); data.writeLong(revision); data.writeUTF(inputHash); data.writeUTF(engine);
         data.writeInt(status); data.writeInt(kind); data.writeUTF(parameter);
         data.writeDouble(parameterMin); data.writeDouble(parameterMax);
@@ -90,7 +92,8 @@ public final class CurveResult {
             data.writeDouble(point.x); data.writeDouble(point.y); data.writeBoolean(point.connected);
         }
         data.flush();
-        if (data.size() > MAX_BYTES) throw new IOException("Curve exceeds byte budget");
+        if (bytes.size() > MAX_BYTES) throw new IOException("Curve exceeds byte budget");
+        bytes.writeTo(output);
     }
 
     public static CurveResult read(InputStream input) throws IOException {

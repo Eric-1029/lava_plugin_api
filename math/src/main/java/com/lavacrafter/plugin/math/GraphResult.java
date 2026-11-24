@@ -67,8 +67,10 @@ public final class GraphResult {
         return CurveBatch.hashExpression(input.length() + ":" + input + ":" + defaultVariable);
     }
 
+    /** Nothing is written when the graph is over budget. */
     public void write(OutputStream output) throws IOException {
-        DataOutputStream data = new DataOutputStream(output);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream data = new DataOutputStream(bytes);
         data.writeInt(FORMAT); data.writeLong(revision); data.writeUTF(inputHash); data.writeUTF(engine);
         data.writeInt(status); data.writeUTF(expression); data.writeUTF(variable); data.writeInt(orientation);
         data.writeDouble(minAxis); data.writeDouble(maxAxis); data.writeDouble(minValue); data.writeDouble(maxValue);
@@ -77,6 +79,8 @@ public final class GraphResult {
             data.writeDouble(point.x); data.writeDouble(point.y); data.writeBoolean(point.connected);
         }
         data.flush();
+        if (bytes.size() > MAX_BYTES) throw new IOException("Graph exceeds byte budget");
+        bytes.writeTo(output);
     }
 
     public static GraphResult read(InputStream input) throws IOException {

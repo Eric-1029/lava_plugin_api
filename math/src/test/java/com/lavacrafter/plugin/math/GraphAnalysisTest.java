@@ -42,4 +42,18 @@ public class GraphAnalysisTest {
         assertThrows(IllegalArgumentException.class, () -> new GraphAnalysis(3, GraphResult.hashInput(INPUT, "x"), "test",
             GraphAnalysis.TIMEOUT, "x", GraphResult.Y_OF_X, true, 10, Collections.emptyList(), Collections.emptyList()));
     }
+
+    /** An analysis over the byte budget writes nothing, so no partial result reaches the host's file. */
+    @Test public void anOverBudgetAnalysisWritesNothing() {
+        StringBuilder digits = new StringBuilder("1");
+        while (digits.length() < 4000) digits.append('7');
+        MathValue large = MathValue.integer(digits.toString());
+        List<GraphAnalysis.Condition> conditions = new ArrayList<>();
+        List<GraphAnalysis.Hole> holes = new ArrayList<>();
+        for (int i = 0; i < GraphAnalysis.MAX_CONDITIONS; i++) conditions.add(new GraphAnalysis.Condition(GraphAnalysis.NOT_EQUAL, large, i));
+        for (int i = 0; i < GraphAnalysis.MAX_HOLES; i++) holes.add(new GraphAnalysis.Hole(large, large, i, 1));
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        assertThrows(IOException.class, () -> analysis(conditions, holes).write(output));
+        assertEquals(0, output.size());
+    }
 }
