@@ -131,12 +131,22 @@ no transport and no sync. Package names live in each app's build configuration, 
 
 `ISyncEvents` (one-way, delivered in order): 1 `onPeerChanged(SyncPeer peer)`: a peer appeared or any of
 its fields changed, with its complete new state; 2 `onPeerRemoved(String deviceId)`: the peer is no longer
-trusted. A client sets its listener before reading `peers()`, so it misses no change.
+trusted. Events arrive on Binder threads and can overtake the reply to `peers()`, so an event may be newer
+than the list. A client sets its listener first, holds back the events that arrive until it has applied the
+result of `peers()`, and then applies them in order; that way it misses no change and never lets the older
+list overwrite a newer event.
 
 `ISyncReceiver` (synchronous): 1 `boolean onIncomingChannel(String peerId, ParcelFileDescriptor channel)`:
-a peer opened a channel to this device. The receiver owns its copy of the descriptor either way; true
-keeps the channel, false refuses it (the receiver closes its copy, the transport closes the stream). It
-returns at once and does no sync work on the Binder thread. The transport may unbind after it returns.
+a peer opened a channel to this device. The receiver owns its copy of the descriptor either way. Only true
+keeps the channel; the receiver then closes its copy when done. Anything else refuses it: false, an
+exception (such as the `SecurityException` from `requireCaller`), or the receiver dying during the call. On
+every path that does not return true the receiver closes its copy at once, and the transport closes the
+stream. The call returns at once and does no sync work on the Binder thread.
+
+The transport binds `RECEIVER` with `BIND_AUTO_CREATE` and keeps it bound until it has closed its own end of
+every channel it handed over, so the client process stays as important as the transport while it works on
+an incoming channel and is not cached or frozen in the middle of it. For a channel the client opened with
+`openChannel`, keeping its own process running is the client's job.
 
 ### SyncPeer1
 
@@ -146,16 +156,22 @@ this device on this device), `ready` (a channel can be opened now: online, allow
 peer accepts sync channels); booleans are int 0/1. Readers skip trailing fields they do not know and
 keep defaults for fields an older writer did not send, so fields are only ever appended.
 
-Device IDs are 1 to 128 ASCII letters, digits, `-`, `_`, `.` or `:` (`SyncProtocol.isValidDeviceId`);
-they stay the same while the device stays trusted. A device ID a side cannot validate is ignored.
+Device IDs are 1 to 128 ASCII letters, digits, `-`, `_` or `.`, starting with a letter or digit
+(`SyncProtocol.isValidDeviceId`), so a valid ID is also a valid single file name: never `.` or `..`, no
+separator. IDs are case-sensitive. They stay the same while the device stays trusted. A device ID a side
+cannot validate is ignored.
 
 ### Channels
 
 - A channel is one end of a `SOCK_STREAM` Unix socket pair; the other end belongs to the transport, which
   carries the bytes to the same channel on the peer, in order and unchanged.
 - `shutdown(SHUT_WR)` on a channel ends that direction: the peer reads end of stream and can still write
-  back. Closing the descriptor ends the channel; a direction that was not shut down first ends as an error
-  on the peer (a read error or an early end of stream, never silently truncated data presented as complete).
+  back. Closing the descriptor ends the channel.
+- When a direction ends any other way (a side closes without `shutdown(SHUT_WR)` first or dies, or the
+  network fails), the transport closes its end, and the peer may read only an end of stream: on a socket
+  pair that looks the same as a clean `shutdown(SHUT_WR)`. The transport therefore cannot promise that
+  truncation shows as an error. The client's protocol on the channel must detect it itself, for example
+  with length-prefixed messages or an explicit end message, and treat a stream that stops early as failed.
 - `openChannel` returns null when the peer is unknown, not ready, or the transport has no free channel; it
   does not wait for the network. If the stream then fails to open, the transport closes its end.
 - The transport limits how many channels are open and how fast each one goes; a channel's content is

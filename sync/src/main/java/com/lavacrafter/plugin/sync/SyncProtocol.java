@@ -22,16 +22,22 @@ public final class SyncProtocol {
     public static final String PERMISSION_SUFFIX = ".permission.SYNC";
     public static final int MAX_DEVICE_ID_CHARS = 128;
 
-    /** 1 to 128 ASCII letters, digits, '-', '_', '.' or ':'. */
+    /**
+     * 1 to 128 ASCII letters, digits, '-', '_' or '.', starting with a letter or digit. A valid ID is therefore
+     * also a valid single file name: never "." or "..", no separator, nothing a FAT file system rejects.
+     */
     public static boolean isValidDeviceId(String deviceId) {
         if (deviceId == null || deviceId.isEmpty() || deviceId.length() > MAX_DEVICE_ID_CHARS) return false;
-        for (int i = 0; i < deviceId.length(); i++) {
+        if (!isAsciiLetterOrDigit(deviceId.charAt(0))) return false;
+        for (int i = 1; i < deviceId.length(); i++) {
             char c = deviceId.charAt(i);
-            boolean allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                || c == '-' || c == '_' || c == '.' || c == ':';
-            if (!allowed) return false;
+            if (!isAsciiLetterOrDigit(c) && c != '-' && c != '_' && c != '.') return false;
         }
         return true;
+    }
+
+    private static boolean isAsciiLetterOrDigit(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
     }
 
     /** The signature permission for a client with this application ID, e.g. {@code com.example.notes.permission.SYNC}. */

@@ -15,6 +15,10 @@ interface ISyncTransport {
      * not ready, or the transport has no free channel. A stream that fails to open later closes the other end.
      */
     ParcelFileDescriptor openChannel(String peerId);
-    /** Replaces this caller's listener; null removes it. Set it before reading peers() to miss no change. */
+    /**
+     * Replaces this caller's listener; null removes it. Events arrive on Binder threads and can overtake the
+     * reply to peers(), so a client sets its listener first, holds back the events that arrive until it has
+     * applied the result of peers(), and then applies them in order.
+     */
     void setListener(ISyncEvents listener);
 }
