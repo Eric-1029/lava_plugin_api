@@ -57,15 +57,15 @@ public class SyncPeerTest {
         } finally { parcel.recycle(); }
     }
 
-    @Test public void deviceIdsAreBoundedAsciiFileNames() {
+    @Test public void deviceIdsAreBoundedLowercaseFileNames() {
         assertTrue(SyncProtocol.isValidDeviceId("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
-        assertTrue(SyncProtocol.isValidDeviceId("A-z_0.9x"));
+        assertTrue(SyncProtocol.isValidDeviceId("a-z_0.9x"));
         assertTrue(SyncProtocol.isValidDeviceId("7"));
         assertTrue(SyncProtocol.isValidDeviceId("x".repeat(SyncProtocol.MAX_DEVICE_ID_CHARS)));
         assertFalse(SyncProtocol.isValidDeviceId(null));
         assertFalse(SyncProtocol.isValidDeviceId(""));
         assertFalse(SyncProtocol.isValidDeviceId("x".repeat(SyncProtocol.MAX_DEVICE_ID_CHARS + 1)));
-        for (String bad : new String[] {"a b", "a/b", "..\\", "é", "a\u0000", "a\n", ".", "..", ".x", "-x", "_x", "a:b"}) {
+        for (String bad : new String[] {"a b", "a/b", "..\\", "é", "a\u0000", "a\n", ".", "..", ".x", "-x", "_x", "a:b", "a.", "x..", "A", "Phone1", "CON"}) {
             assertFalse(bad, SyncProtocol.isValidDeviceId(bad));
         }
     }

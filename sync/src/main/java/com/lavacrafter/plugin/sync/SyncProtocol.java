@@ -23,21 +23,23 @@ public final class SyncProtocol {
     public static final int MAX_DEVICE_ID_CHARS = 128;
 
     /**
-     * 1 to 128 ASCII letters, digits, '-', '_' or '.', starting with a letter or digit. A valid ID is therefore
-     * also a valid single file name: never "." or "..", no separator, nothing a FAT file system rejects.
+     * 1 to 128 lowercase ASCII letters, digits, '-', '_' or '.', starting with a letter or digit and not ending
+     * with '.'. A valid ID is therefore also a single file name: never "." or "..", no separator, and two
+     * different IDs stay different on storage that ignores case or drops a trailing dot.
      */
     public static boolean isValidDeviceId(String deviceId) {
         if (deviceId == null || deviceId.isEmpty() || deviceId.length() > MAX_DEVICE_ID_CHARS) return false;
-        if (!isAsciiLetterOrDigit(deviceId.charAt(0))) return false;
+        if (!isLowercaseLetterOrDigit(deviceId.charAt(0))) return false;
+        if (deviceId.charAt(deviceId.length() - 1) == '.') return false;
         for (int i = 1; i < deviceId.length(); i++) {
             char c = deviceId.charAt(i);
-            if (!isAsciiLetterOrDigit(c) && c != '-' && c != '_' && c != '.') return false;
+            if (!isLowercaseLetterOrDigit(c) && c != '-' && c != '_' && c != '.') return false;
         }
         return true;
     }
 
-    private static boolean isAsciiLetterOrDigit(char c) {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    private static boolean isLowercaseLetterOrDigit(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
     }
 
     /** The signature permission for a client with this application ID, e.g. {@code com.example.notes.permission.SYNC}. */

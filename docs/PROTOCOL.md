@@ -156,9 +156,10 @@ this device on this device), `ready` (a channel can be opened now: online, allow
 peer accepts sync channels); booleans are int 0/1. Readers skip trailing fields they do not know and
 keep defaults for fields an older writer did not send, so fields are only ever appended.
 
-Device IDs are 1 to 128 ASCII letters, digits, `-`, `_` or `.`, starting with a letter or digit
-(`SyncProtocol.isValidDeviceId`), so a valid ID is also a valid single file name: never `.` or `..`, no
-separator. IDs are case-sensitive. They stay the same while the device stays trusted. A device ID a side
+Device IDs are 1 to 128 lowercase ASCII letters, digits, `-`, `_` or `.`, starting with a letter or digit
+and not ending with `.` (`SyncProtocol.isValidDeviceId`), so a valid ID is also a single file name: never `.`
+or `..`, no separator, and two different IDs stay different on storage that ignores case or drops a trailing
+dot. They stay the same while the device stays trusted. A device ID a side
 cannot validate is ignored.
 
 ### Channels
