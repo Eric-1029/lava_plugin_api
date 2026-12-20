@@ -1,9 +1,11 @@
 # Plugin protocol 1.0.0-alpha.1
 
-The released contract between lava_note (host) and the math plugin, frozen for P8. The detailed
-format of every blob and the history of each addition are in [PROTOCOL_POC.md](PROTOCOL_POC.md);
-this page is the summary a host or plugin author checks first. `MathContractFreezeTest` fails when any
-transaction number, method signature, protocol version, format number or status code below changes.
+The released contract between lava_note (host) and the math plugin, frozen for P8, and the sync
+capability between lava_note and Lava Connect ([below](#sync-capability-comlavacraftersync-10)). The
+detailed format of every math blob and the history of each addition are in
+[PROTOCOL_POC.md](PROTOCOL_POC.md); this page is the summary a host or plugin author checks first.
+`MathContractFreezeTest` and `SyncContractFreezeTest` fail when any transaction number, method signature,
+protocol version, format number or status code below changes.
 
 ## Artifacts and versions
 
@@ -11,10 +13,11 @@ transaction number, method signature, protocol version, format number or status 
 | --- | --- | --- |
 | `com.lavacrafter.plugins:api` | 1.0.0-alpha.1 | base protocol 3/0 (`ILavaPlugin`: `negotiate`, `getCapability`) |
 | `com.lavacrafter.plugins:math` | 1.0.0-alpha.1 | capability `com.lavacrafter.math` 2/9 (`IMathPlugin`, `IMathEvents`) |
+| `com.lavacrafter.plugins:sync` | 1.0.0-alpha.1 | capability `com.lavacrafter.sync` 1/0 (`ISyncTransport`, `ISyncEvents`, `ISyncReceiver`, `SyncPeer`) |
 
 Artifact versions and wire versions are independent: a new artifact may carry the same wire. The wire
 only grows by appending methods under a new capability minor; existing transaction numbers, parameter
-lists, blob formats and status codes never change within major 2. A change that cannot be appended is a
+lists, blob formats and status codes never change within a capability major (2 for math, 1 for sync). A change that cannot be appended is a
 new major and a new capability negotiation.
 
 ## Ownership
@@ -86,3 +89,80 @@ count limits are in PROTOCOL_POC.md. Input hashes are SHA-256 over the raw text 
 - **Engine key.** Each result names the engine (`symja-core-3.2.0/scalar-6/graph-5/analysis-2/curve-2/derivative-1/solve-1`
   in this release). A host must treat results from a different engine key as stale and recompute; the
   key changes when the same input may give a different result, without a wire change.
+
+## Sync capability (`com.lavacrafter.sync` 1/0)
+
+A transport app (Lava Connect) opens byte channels to devices it trusts; a sync client app (lava_note)
+runs its own sync protocol over them. The transport owns device discovery, pairing, trust, the per-device
+"allow sync" setting and the network; it never reads what travels on a channel. The client owns
+everything about the synced data. The artifact depends on `api` only.
+
+### Services and roles
+
+| Direction | Service action | Bound by | `getCapability(CAPABILITY, 1, minor)` returns |
+| --- | --- | --- | --- |
+| client → transport | `com.lavacrafter.sync.TRANSPORT` | the client, with the transport's package set | `ISyncTransport` |
+| transport → client | `com.lavacrafter.sync.RECEIVER` | the transport, when a peer opens a channel | `ISyncReceiver` |
+
+Both services return an `ILavaPlugin` (base 3/0); each side negotiates the other's sync minor the same way
+a host negotiates the math minor. The capability names the protocol; the service bound decides the role.
+
+### Trust
+
+Same rules as above: explicit binding by package, matching signing certificates, a signature-level
+permission on both services, and `PeerIdentity.requireCaller` on every call in both directions. The
+permission is named after the client: `${clientApplicationId}.permission.SYNC`
+(`SyncProtocol.permission(...)`). **Both apps declare it** and both request it, so it is granted whichever
+app is installed first; since builds of different types are signed with different keys, the name carries
+the build type through the client's application ID. Builds pair with the same build type
+(`.debug` with `.debug`, release with release). The transport has no profile build, so a profile client has
+no transport and no sync. Package names live in each app's build configuration, not in this artifact.
+
+### Methods
+
+`ISyncTransport` (synchronous, every call returns at once):
+
+| # | Method | Since | Behaviour |
+| --- | --- | --- | --- |
+| 1 | `String localDeviceId()` | 1/0 | this device's ID, in the same namespace as `SyncPeer.deviceId` |
+| 2 | `SyncPeer[] peers()` | 1/0 | every trusted device, offline ones included |
+| 3 | `ParcelFileDescriptor openChannel(String peerId)` | 1/0 | one end of a new channel to a ready peer, or null |
+| 4 | `void setListener(ISyncEvents listener)` | 1/0 | replaces the caller's listener; null removes it |
+
+`ISyncEvents` (one-way, delivered in order): 1 `onPeerChanged(SyncPeer peer)`: a peer appeared or any of
+its fields changed, with its complete new state; 2 `onPeerRemoved(String deviceId)`: the peer is no longer
+trusted. A client sets its listener before reading `peers()`, so it misses no change.
+
+`ISyncReceiver` (synchronous): 1 `boolean onIncomingChannel(String peerId, ParcelFileDescriptor channel)`:
+a peer opened a channel to this device. The receiver owns its copy of the descriptor either way; true
+keeps the channel, false refuses it (the receiver closes its copy, the transport closes the stream). It
+returns at once and does no sync work on the Binder thread. The transport may unbind after it returns.
+
+### SyncPeer1
+
+A structured parcelable: an int size (of the whole parcelable, itself included), then `deviceId`
+(string), `name` (string, for display only), `online` (connected now), `allowed` (the user allows sync with
+this device on this device), `ready` (a channel can be opened now: online, allowed on both devices, and the
+peer accepts sync channels); booleans are int 0/1. Readers skip trailing fields they do not know and
+keep defaults for fields an older writer did not send, so fields are only ever appended.
+
+Device IDs are 1 to 128 ASCII letters, digits, `-`, `_`, `.` or `:` (`SyncProtocol.isValidDeviceId`);
+they stay the same while the device stays trusted. A device ID a side cannot validate is ignored.
+
+### Channels
+
+- A channel is one end of a `SOCK_STREAM` Unix socket pair; the other end belongs to the transport, which
+  carries the bytes to the same channel on the peer, in order and unchanged.
+- `shutdown(SHUT_WR)` on a channel ends that direction: the peer reads end of stream and can still write
+  back. Closing the descriptor ends the channel; a direction that was not shut down first ends as an error
+  on the peer (a read error or an early end of stream, never silently truncated data presented as complete).
+- `openChannel` returns null when the peer is unknown, not ready, or the transport has no free channel; it
+  does not wait for the network. If the stream then fails to open, the transport closes its end.
+- The transport limits how many channels are open and how fast each one goes; a channel's content is
+  opaque to it.
+
+### Errors
+
+Calls from an untrusted caller throw `SecurityException`. A transport or client that cannot be bound,
+negotiates no compatible minor or dies is unavailable: the other side treats sync as off, never as data
+loss. Binder death of the listener removes it.
